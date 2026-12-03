@@ -49,11 +49,12 @@ screening <- data.frame(
   NonZero_Periods = sapply(sales_data, function(x) sum(x > 0)),
   Zero_Periods    = sapply(sales_data, function(x) sum(x == 0))
 )
-screening$Percent_Zero <- round( 100 * screening$Zero_Periods / (screening$Zero_Periods + screening$NonZero_Periods), 2
+screening$Percent_Zero <- round(
+  100 * screening$Zero_Periods / (screening$Zero_Periods + screening$NonZero_Periods), 2
 )
 
 sku_layak    <- screening$SKU[screening$NonZero_Periods >= 5]
-weekly_layak <- weekly_wide[, c("YearWeek", sku_layak)]
+weekly_layak <- as.data.frame(weekly_wide[, c("YearWeek", sku_layak)])
 
 write_xlsx(weekly_layak, "Data_Kertas_Lolos_Screening.xlsx")
 
@@ -65,7 +66,7 @@ h         <- 4
 n_total   <- nrow(weekly_layak)
 n_origins <- n_total - initial - h + 1 # 10 Rolling Origins
 
-sales_train <- weekly_layak[1:initial, -1]
+sales_train <- weekly_layak[1:initial, -1, drop = FALSE]
 
 ADI <- sapply(sales_train, function(x) {
   x[is.na(x)] <- 0
@@ -80,25 +81,30 @@ CV2 <- sapply(sales_train, function(x) {
   return((sd(demand) / mean(demand))^2)
 })
 
-karakteristik <- data.frame(
-  SKU = names(sales_train),
-  ADI = round(ADI, 3),
-  CV2 = round(CV2, 3)
-)
-
-karakteristik$kategori <- with(
-  karakteristik,
+# Gunakan ambang batas konsisten dengan teks naskah (< 1.32 dan < 0.49)
+kategori <- ifelse(
+  ADI < 1.32 & CV2 < 0.49, "Smooth",
   ifelse(
-    ADI <= 1.32 & CV2 <= 0.49, "Smooth",
+    ADI < 1.32 & CV2 >= 0.49, "Erratic",
     ifelse(
-      ADI <= 1.32 & CV2 > 0.49, "Erratic",
-      ifelse(
-        ADI > 1.32 & CV2 <= 0.49, "Intermittent",
-        "Lumpy"
-      )
+      ADI >= 1.32 & CV2 < 0.49, "Intermittent",
+      "Lumpy"
     )
   )
 )
+
+karakteristik <- data.frame(
+  SKU_ID           = seq_len(ncol(sales_train)),
+  SKU              = names(sales_train),
+  ADI              = round(ADI, 3),
+  CV2              = round(CV2, 3),
+  kategori         = kategori,
+  stringsAsFactors = FALSE
+)
+
+# Cek distribusi kategori (harus 0 Smooth, 1 Erratic, 16 Intermittent, 6 Lumpy)
+print(table(karakteristik$kategori))
+write.csv(karakteristik, "Tabel_Indeks_SKU_Figure1.csv", row.names = FALSE)
 
 stat_deskriptif <- karakteristik %>%
   group_by(kategori) %>%
@@ -114,10 +120,9 @@ stat_deskriptif <- karakteristik %>%
 write_xlsx(karakteristik, "Hasil_Klasifikasi_ADI_CV2_Train50.xlsx")
 write_xlsx(stat_deskriptif, "Statistik_Deskriptif_Kategori_Train50.xlsx")
 
-# ==============================================================================
-# BAGIAN 3: PLOT 
-# ==============================================================================
-karakteristik$SKU_ID <- seq_len(nrow(karakteristik))
+# ------------------------------------------------------------------------------
+# 3. VISUALISASI GRAFIK (FIGURE 1 & FIGURE 2)
+# ------------------------------------------------------------------------------
 
 # --- FIGURE 1: Scatter Plot ADI vs CV^2 ---
 pdf("Figure1_ADI_CV2.pdf", width = 8, height = 6)
@@ -126,13 +131,10 @@ par(mar = c(5, 5, 4, 2))
 warna_map  <- c("Smooth" = "#2ecc71", "Erratic" = "#e67e22", "Intermittent" = "#3498db", "Lumpy" = "#e74c3c")
 simbol_map <- c("Smooth" = 18, "Erratic" = 15, "Intermittent" = 16, "Lumpy" = 17)
 
-pt_col <- warna_map[karakteristik$kategori]
-pt_pch <- simbol_map[karakteristik$kategori]
-
 plot(
   karakteristik$ADI, karakteristik$CV2,
-  col  = pt_col,
-  pch  = pt_pch,
+  col  = warna_map[karakteristik$kategori],
+  pch  = simbol_map[karakteristik$kategori],
   cex  = 1.3,
   xlim = c(0.8, max(karakteristik$ADI) * 1.08),
   ylim = c(0, max(karakteristik$CV2) * 1.12),
@@ -163,10 +165,10 @@ text(1.05, max(karakteristik$CV2) * 1.05, "Erratic", font = 2, col = "#e67e22", 
 text(max(karakteristik$ADI) * 0.85, 0.05, "Intermittent", font = 2, col = "#3498db", cex = 0.9)
 text(max(karakteristik$ADI) * 0.85, max(karakteristik$CV2) * 1.05, "Lumpy", font = 2, col = "#e74c3c", cex = 0.9)
 
-# Legenda warna dan simbol
+# Legenda warna dan simbol beserta jumlah SKU per kategori
 legend(
   "topright",
-  legend = c("Smooth", "Erratic", "Intermittent", "Lumpy"),
+  legend = c("Smooth (0)", "Erratic (1)", "Intermittent (16)", "Lumpy (6)"),
   col    = warna_map,
   pch    = simbol_map,
   pt.cex = 1.2,
@@ -176,15 +178,16 @@ legend(
 dev.off()
 
 # --- FIGURE 2: Time Series 50 Observasi Pertama Dupleks310 ---
-n_train          <- 50
-dupleks310_train <- weekly_layak$Dupleks310[1:n_train]
-yw_labels        <- weekly_layak$YearWeek[1:n_train]
+n_train    <- 50
+minggu_idx <- 1:n_train
+sales_val  <- weekly_layak$Dupleks310[1:n_train]
+yw_labels  <- weekly_layak$YearWeek[1:n_train]
 
 pdf("Figure2_Dupleks310.pdf", width = 8.5, height = 4.5)
 par(mar = c(5.5, 6.5, 4, 2))
 
 plot(
-  1:n_train, dupleks310_train,
+  minggu_idx, sales_val,
   type = "o",
   pch  = 16,
   col  = "#2b5c8f",
@@ -193,29 +196,30 @@ plot(
   yaxt = "n",
   xlab = "",
   ylab = "",
-  main = "Weekly Sales Trajectory of Dupleks310 (Weeks 1-50)"
+  main = "Weekly Sales Trajectory of Dupleks310 (Weeks 1–50)"
 )
 grid(col = "gray88", lty = "dotted")
 
-# Sumbu X: Indeks minggu + Kalender ISO
-break_idx <- seq(1, n_train, by = 5)
+# Sumbu X: Indeks minggu (W1, W5, W10, dst.) + label YearWeek asli
+break_idx <- c(1, seq(5, n_train, by = 5))
 axis(
   1,
   at       = break_idx,
   labels   = paste0("W", break_idx, "\n(", yw_labels[break_idx], ")"),
-  cex.axis = 0.8,
+  cex.axis = 0.75,
   padj     = 0.4
 )
-mtext("Time (ISO Week Index and Calendar Week)", side = 1, line = 3.8)
+mtext("Time (Week Index and Calendar Week)", side = 1, line = 3.8)
 
-# Sumbu Y: Format ribuan dengan koma + satuan IDR/Rp
-y_ticks <- pretty(dupleks310_train)
+# Sumbu Y: Pemisah ribuan & satuan IDR / Rp
+y_ticks <- pretty(sales_val)
 axis(2, at = y_ticks, labels = format(y_ticks, big.mark = ",", scientific = FALSE), las = 1, cex.axis = 0.85)
 mtext("Weekly Sales Value (IDR / Rp)", side = 2, line = 5)
 
 dev.off()
+
 # ------------------------------------------------------------------------------
-# 4. SIMULASI 10 ROLLING ORIGINS (PERBAIKAN: MENGGUNAKAN $frc.out PADA crost)
+# 4. SIMULASI 10 ROLLING ORIGINS (MENGGUNAKAN $frc.out PADA crost)
 # ------------------------------------------------------------------------------
 raw_results   <- list()
 diag_croston  <- list()
@@ -223,7 +227,6 @@ wb_detail     <- createWorkbook()
 table_counter <- 2
 idx           <- 1
 d_idx         <- 1
-
 
 for (sku in sku_layak) {
   y <- weekly_layak[[sku]]
@@ -268,7 +271,7 @@ for (sku in sku_layak) {
     err_ets <- test - fc_ets
     m_ets   <- c(MAE = mean(abs(err_ets)), MASE = mean(abs(err_ets)) / scale_in_sample, MSE = mean(err_ets^2), RMSE = sqrt(mean(err_ets^2)), ME = mean(err_ets))
     
-    # --- 3. Croston (PERBAIKAN: ambil $frc.out dan $weights) ---
+    # --- 3. Croston (ambil $frc.out dan $weights) ---
     fit_croston <- tryCatch(crost(train, h = h, type = "croston", outplot = FALSE), error = function(e) NULL)
     if (!is.null(fit_croston) && !is.null(fit_croston$frc.out)) {
       fc_croston <- as.numeric(fit_croston$frc.out)
@@ -280,7 +283,7 @@ for (sku in sku_layak) {
     err_croston <- test - fc_croston
     m_croston   <- c(MAE = mean(abs(err_croston)), MASE = mean(abs(err_croston)) / scale_in_sample, MSE = mean(err_croston^2), RMSE = sqrt(mean(err_croston^2)), ME = mean(err_croston))
     
-    # --- 4. SBA (PERBAIKAN: ambil $frc.out dan $weights) ---
+    # --- 4. SBA (ambil $frc.out dan $weights) ---
     fit_sba <- tryCatch(crost(train, h = h, type = "sba", outplot = FALSE), error = function(e) NULL)
     if (!is.null(fit_sba) && !is.null(fit_sba$frc.out)) {
       fc_sba <- as.numeric(fit_sba$frc.out)
@@ -352,7 +355,6 @@ for (sku in sku_layak) {
 df_all  <- bind_rows(raw_results)
 df_diag <- bind_rows(diag_croston)
 
-# Cek langsung 6 baris pertama diagnostik untuk memastikan kolom alpha sudah terisi
 cat("\n=== CEK 6 BARIS PERTAMA DIAGNOSTIK CROSTON & SBA ===\n")
 print(head(df_diag))
 
@@ -647,4 +649,3 @@ list_of_sheets_lengkap <- list(
 )
 
 write_xlsx(list_of_sheets_lengkap, "Hasil_Evaluasi_Peramalan_SKU_Lengkap.xlsx")
-
