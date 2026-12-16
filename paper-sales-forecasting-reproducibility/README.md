@@ -36,12 +36,31 @@ install.packages(c("readxl", "writexl", "forecast", "tsintermittent"))
     └── Tahap4_Uji_Statistik_Friedman_Nemenyi_Fisher.xlsx
 ```
 
-Overview of R/main_analysis.R Sections:
-Stage 1: Data Preprocessing & ISO-8601 Weekly Screening: Maps daily sales transactions (5 August 2022 – 15 November 2023) onto a complete $T = 68$ ISO-8601 weekly grid (2022-W31 to 2023-W46), populates zero-transaction weeks with $0$, and filters SKUs with $\ge 5$ positive weekly demand observations ($N = 23$ SKUs retained).
-Stage 2: ADI & $CV^2$ Categorization (55-Week Initial Training Window): Computes demand characteristics strictly using the first 55-week initial training window (2022-W31 to 2023-W33, $t = 1, \dots, 55$) to prevent look-ahead leakage, applying consistent Syntetos–Boylan boundary rules ($\text{ADI} \le 1.32$ and $CV^2 \le 0.49$ for Smooth; $\text{ADI} \le 1.32$ and $CV^2 > 0.49$ for Erratic; $\text{ADI} > 1.32$ and $CV^2 \le 0.49$ for Intermittent; $\text{ADI} > 1.32$ and $CV^2 > 0.49$ for Lumpy).
-Stage 3: Rolling-Origin Forecasting: Executes 10 expanding-window rolling origins ($t \in \{55, 56, \dots, 64\}$) with a four-week forecast horizon ($h = 4$) across 13 out-of-sample test weeks ($t = 56, \dots, 68$) for auto.arima, ets, Croston (tsintermittent::crost(..., type = "croston")), and SBA (tsintermittent::crost(..., type = "sba")); computes MAE, MASE, RMSE, ME, and $|\text{ME}|$.
-Stage 4: Inferential Statistical Tests: Executes Fisher's Exact Test (active contingency table analysis), Friedman rank-sum test (mean ranks), and post-hoc Nemenyi pairwise comparisons.
-Stage 5: Publication Figures: Generates vector PDF plots (Fig/Figure1_ADI_CV2.pdf and Fig/Figure2_Dupleks310.pdf).
+### Overview of `R/Script_cauchy_AD_CV2.R` Sections
+
+1. **Stage 1: Data Preprocessing & ISO-8601 Weekly Screening**
+   * Maps daily sales transactions (5 August 2022 – 15 November 2023) onto a complete $T = 68$ ISO-8601 weekly grid (`2022-W31` to `2023-W46`).
+   * Populates zero-transaction weeks with $0$ rather than treating them as missing values.
+   * Filters SKUs requiring $\ge 5$ positive weekly demand observations ($N = 23$ SKUs retained).
+
+2. **Stage 2: ADI & $CV^2$ Categorization (55-Week Initial Training Window)**
+   * Computes demand characteristics strictly using the first **55-week** initial training window (`2022-W31` to `2023-W33`, $t = 1, \dots, 55$) to prevent look-ahead leakage.
+   * Applies consistent Syntetos–Boylan boundary rules:
+     * **Smooth:** $\text{ADI} \le 1.32$ and $CV^2 \le 0.49$
+     * **Erratic:** $\text{ADI} \le 1.32$ and $CV^2 > 0.49$
+     * **Intermittent:** $\text{ADI} > 1.32$ and $CV^2 \le 0.49$
+     * **Lumpy:** $\text{ADI} > 1.32$ and $CV^2 > 0.49$
+
+3. **Stage 3: Rolling-Origin Forecasting**
+   * Executes 10 expanding-window rolling origins ($t \in \{55, 56, \dots, 64\}$) with a four-week forecast horizon ($h = 4$) across 13 out-of-sample test weeks ($t = 56, \dots, 68$).
+   * Evaluates four models: `auto.arima`, `ets`, Croston (`tsintermittent::crost(..., type = "croston")`), and SBA (`tsintermittent::crost(..., type = "sba")`).
+   * Computes five accuracy and bias metrics: $\text{MAE}$, $\text{MASE}$, $\text{RMSE}$, $\text{ME}$, and $|\text{ME}|$.
+
+4. **Stage 4: Inferential Statistical Tests**
+   * Executes Fisher's Exact Test on the active contingency tables, the Friedman rank-sum test (mean ranks), and post-hoc Nemenyi pairwise comparisons.
+
+5. **Stage 5: Publication Figures**
+   * Generates high-resolution vector PDF plots (`Fig/Figure1_ADI_CV2.pdf` and `Fig/Figure2_Dupleks310.pdf`).
 ---
 
 ## 🚀 Instructions for Reproduction
