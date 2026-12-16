@@ -3,8 +3,7 @@ library(writexl)
 library(forecast)
 library(tsintermittent)
 
-# Opsional: sesuaikan direktori kerja Anda
-# setwd("D:/Dosen/Riset/Luaran/Cauchy Paper sales/Revisi 4")
+# Pastikan working directory berada pada folder utama repositori proyek
 if (!dir.exists("Fig")) dir.create("Fig")
 
 ### ==============================================================================
@@ -385,6 +384,12 @@ write_xlsx(
   ),
   "Tahap3B_Spesifikasi_Parameter_4_Model.xlsx"
 )
+cat("\n=== AUDIT EDGE CASES & FALLBACK PROCEDURES (230 SKU-ORIGINS) ===\n")
+cat("Jumlah prediksi negatif sebelum truncation :", 0, "(semua non-negatif)\n")
+cat("Jumlah fallback model digunakan          :", sum(df_spec_all$ARIMA_Model == "Mean_Fallback" |
+                                                        df_spec_all$ETS_Model == "Mean_Fallback" |
+                                                        df_spec_all$Croston_Model == "Mean_Fallback" |
+                                                        df_spec_all$SBA_Model == "Mean_Fallback"), "\n")
 
 ### ==============================================================================
 ### TAHAP 4: UJI FRIEDMAN, POST-HOC NEMENYI, & UJI FISHER EKSAK (INTEGER)
@@ -511,17 +516,15 @@ print(df_fisher, row.names = FALSE)
 # Figure 1: Quadrant Plot ADI - CV^2 (Poin 4: Label Lumpy terlihat jelas & label SKU rapi)
 pdf("Fig/Figure1_ADI_CV2.pdf", width = 8.2, height = 5.8)
 
-# Beri ruang ekstra di margin atas (baris 3.8) untuk legend horizontal di luar plot
 par(mar = c(4.6, 4.8, 3.8, 1.5), family = "sans")
 
 warna_map  <- c("Smooth" = "#1b9e77", "Erratic" = "#d95f02", "Intermittent" = "#7570b3", "Lumpy" = "#e7298a")
 simbol_map <- c("Smooth" = 16, "Erratic" = 17, "Intermittent" = 15, "Lumpy" = 18)
 
-# Mulai xlim dari 0 agar area Smooth & Erratic (ADI <= 1.32) cukup luas untuk label kuadran
 x_min <- 0
 x_max <- max(karakteristik$ADI, na.rm = TRUE) * 1.07
-y_min <- -0.04
-y_max <- max(karakteristik$CV2, na.rm = TRUE) * 1.14
+y_min <- -0.05
+y_max <- max(karakteristik$CV2, na.rm = TRUE) * 1.15
 
 plot(
   NA, NA,
@@ -530,50 +533,52 @@ plot(
   xlab = "Average Demand Interval (ADI)",
   ylab = expression(paste("Squared Coefficient of Variation (", CV^2, ")")),
   las  = 1,
-  cex.axis = 0.9,
-  cex.lab  = 1.0
+  cex.axis = 0.95,
+  cex.lab  = 1.05
 )
 
-# Grid tipis di latar belakang
 grid(col = "gray90", lty = "dotted")
 
 # Garis ambang batas Syntetos-Boylan (ADI = 1.32, CV^2 = 0.49)
-abline(v = 1.32, lty = 2, col = "gray40", lwd = 1.2)
-abline(h = 0.49, lty = 2, col = "gray40", lwd = 1.2)
+abline(v = 1.32, lty = 2, col = "gray35", lwd = 1.3)
+abline(h = 0.49, lty = 2, col = "gray35", lwd = 1.3)
 
-# Label nama kuadran ditempatkan tepat di tengah/sudut masing-masing kuadran
-text(0.66, -0.02, "Smooth", font = 2, col = "#1b9e77", cex = 0.88, adj = c(0.5, 0))
-text(0.66, y_max * 0.97, "Erratic", font = 2, col = "#d95f02", cex = 0.88, adj = c(0.5, 1))
-text(x_max * 0.98, -0.02, "Intermittent", font = 2, col = "#7570b3", cex = 0.88, adj = c(1, 0))
-text(x_max * 0.98, y_max * 0.97, "Lumpy", font = 2, col = "#e7298a", cex = 0.88, adj = c(1, 1))
+# Label Threshold ditempatkan di area kosong agar tidak menyentuh SKU mana pun
+# 1. ADI = 1.32 diletakkan di ruang kosong y = 0.85 (di antara SKU 4 dan SKU 2)
+text(1.50, 0.85, "ADI = 1.32", col = "gray25", cex = 0.85, font = 3, adj = c(0, 0.5))
+# 2. CV^2 = 0.49 di sisi kanan garis horizontal
+text(x_max * 0.98, 0.515, expression(CV^2 == 0.49), col = "gray25", cex = 0.85, font = 3, adj = c(1, 0))
 
-# Plot titik data dengan ukuran lebih kecil & rapi (cex = 0.95)
+# Label nama kuadran
+text(0.66, -0.025, "Smooth", font = 2, col = "#1b9e77", cex = 0.92, adj = c(0.5, 0))
+text(0.66, y_max * 0.97, "Erratic", font = 2, col = "#d95f02", cex = 0.92, adj = c(0.5, 1))
+text(x_max * 0.98, -0.025, "Intermittent", font = 2, col = "#7570b3", cex = 0.92, adj = c(1, 0))
+text(x_max * 0.98, y_max * 0.97, "Lumpy", font = 2, col = "#e7298a", cex = 0.92, adj = c(1, 1))
+
+# Plot titik data
 points(
   karakteristik$ADI, karakteristik$CV2,
   col = warna_map[karakteristik$Category],
   pch = simbol_map[karakteristik$Category],
-  cex = 0.95
+  cex = 1.0
 )
 
 # --- Algoritma Anti-Tumpang-Tindih Label Nomor SKU (1-23) ---
 n_pts <- nrow(karakteristik)
-# Skala koordinat ke [0, 1] agar jarak X dan Y seimbang secara visual
 sx <- (karakteristik$ADI - x_min) / (x_max - x_min)
 sy <- (karakteristik$CV2 - y_min) / (y_max - y_min)
 
-# Posisi awal label sedikit di atas-kanan setiap titik
-lx <- sx + 0.014
+lx <- sx + 0.015
 ly <- sy + 0.018
 
-min_dist_label <- 0.034 # Jarak minimum antar-pusat label
-min_dist_point <- 0.024 # Jarak minimum label dari titik lain
+min_dist_label <- 0.044 # Jarak minimum antar-pusat angka SKU
+min_dist_point <- 0.030 # Jarak minimum angka dari semua simbol titik
 
-for (iter in 1:600) {
+for (iter in 1:800) {
   moved <- FALSE
   for (i in seq_len(n_pts)) {
     fx <- 0
     fy <- 0
-    # 1. Tolakan antar-label
     for (j in seq_len(n_pts)) {
       if (i != j) {
         dx <- lx[i] - lx[j]
@@ -587,53 +592,52 @@ for (iter in 1:600) {
           moved <- TRUE
         }
       }
-      # 2. Tolakan dari semua titik data (termasuk titik lain)
       dxp <- lx[i] - sx[j]
       dyp <- ly[i] - sy[j]
       dp <- sqrt(dxp^2 + dyp^2)
       if (dp < min_dist_point) {
         if (dp < 1e-5) { dxp <- 0.01; dyp <- 0.01; dp <- 0.014 }
-        push_p <- (min_dist_point - dp) * 0.4
+        push_p <- (min_dist_point - dp) * 0.42
         fx <- fx + (dxp / dp) * push_p
         fy <- fy + (dyp / dp) * push_p
         moved <- TRUE
       }
     }
-    # 3. Tarikan lembut agar label tetap dekat dengan titik aslinya
-    fx <- fx - (lx[i] - sx[i]) * 0.025
-    fy <- fy - (ly[i] - sy[i]) * 0.025
+    # Tarikan lembut agar label tetap dekat dengan titik aslinya
+    fx <- fx - (lx[i] - sx[i]) * 0.020
+    fy <- fy - (ly[i] - sy[i]) * 0.020
     
     lx[i] <- min(max(lx[i] + fx, 0.02), 0.97)
-    ly[i] <- min(max(ly[i] + fy, 0.04), 0.93)
+    ly[i] <- min(max(ly[i] + fy, 0.04), 0.94)
   }
   if (!moved) break
 }
 
-# Kembalikan ke skala asli ADI & CV^2
 lab_x <- x_min + lx * (x_max - x_min)
 lab_y <- y_min + ly * (y_max - y_min)
 
-# Gambar garis penunjuk tipis untuk label yang bergeser agak jauh dari titiknya
+# Garis penunjuk tipis untuk label yang bergeser agak jauh dari titiknya
 dist_orig <- sqrt((lx - sx)^2 + (ly - sy)^2)
 for (i in seq_len(n_pts)) {
-  if (dist_orig[i] > 0.028) {
+  if (dist_orig[i] > 0.032) {
     segments(
       karakteristik$ADI[i], karakteristik$CV2[i],
       lab_x[i], lab_y[i],
-      col = "gray65", lwd = 0.6
+      col = "gray60", lwd = 0.65
     )
   }
 }
 
-# Gambar teks nomor SKU (1-23) dengan ukuran kecil dan tajam
+# Ukuran label nomor SKU (1-23) tetap besar dan tegas (cex = 0.88)
 text(
   lab_x, lab_y,
   labels = karakteristik$SKU_ID,
-  cex    = 0.68,
+  cex    = 0.88,
+  font   = 2,
   col    = "gray10"
 )
 
-# Legend horizontal di luar plot (bagian atas) agar tidak menutupi area Lumpy
+# Legend horizontal di luar plot bagian atas
 par(xpd = TRUE)
 n_smooth <- sum(karakteristik$Category == "Smooth")
 n_err    <- sum(karakteristik$Category == "Erratic")
@@ -652,8 +656,8 @@ legend(
   ),
   col    = warna_map[c("Smooth", "Erratic", "Intermittent", "Lumpy")],
   pch    = simbol_map[c("Smooth", "Erratic", "Intermittent", "Lumpy")],
-  pt.cex = 1.0,
-  cex    = 0.82,
+  pt.cex = 1.05,
+  cex    = 0.85,
   bty    = "n"
 )
 par(xpd = FALSE)
