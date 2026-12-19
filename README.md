@@ -17,14 +17,14 @@ install.packages(c("readxl", "writexl", "forecast", "tsintermittent"))
 ---
 ```
 ## 📁 Repository Structure & Script Pipeline
-
+```
 .
 ├── README.md
 ├── Script_cauchy_AD_CV2.R                                      # Single unified R script with section headers
 └── paper-sales-forecasting-reproducibility/
     ├── Data penjualan kertas Fix.xlsx                          # Curated raw daily sales dataset (93 case-sensitive SKUs)
     └── Data_Kertas_Lolos_Screening.xlsx                        # Screened 68-week ISO-8601 time series (N = 23 SKUs)
-
+```
 ### 📋 Overview of `Script_cauchy_AD_CV2.R` Sections
 
 #### 1. Stage 1 — Data Preprocessing & ISO-8601 Weekly Screening
