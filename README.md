@@ -24,7 +24,8 @@ install.packages(c("readxl", "writexl", "forecast", "tsintermittent"))
 └── paper-sales-forecasting-reproducibility/
     ├── Data penjualan kertas Fix.xlsx                          # Curated raw daily sales dataset (93 case-sensitive SKUs)
     └── Data_Kertas_Lolos_Screening.xlsx                        # Screened 68-week ISO-8601 time series (N = 23 SKUs)
-        
+
+---
 ### Overview of `R/Script_cauchy_AD_CV2.R` Sections
 
 1. **Stage 1: Data Preprocessing & ISO-8601 Weekly Screening**
