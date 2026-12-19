@@ -9,7 +9,7 @@ if (!dir.exists("Fig")) dir.create("Fig")
 ### ==============================================================================
 ### TAHAP 1: PENGATURAN WEEKLY SALES (GRID KALENDER ISO 8601) & SCREENING
 ### ==============================================================================
-raw <- as.data.frame(read_excel("Data penjualan kertas Fix.xlsx"))
+raw <- as.data.frame(read_excel("paper-sales-forecasting-reproducibility/Data penjualan kertas Fix.xlsx"))
 raw$Tanggal <- as.Date(raw$Tanggal)
 
 # Fungsi pembantu ISO-8601 week-year dan ISO week number tanpa paket luar
